@@ -311,9 +311,53 @@ for (const f of document.querySelectorAll(".filter")) f.oninput = () => {
 };
 window.addEventListener("hashchange", render);
 
-META = await api("/api/meta");
-const upd = (META.built || META.last_run?.finished || META.last_run?.started || "").slice(0, 10);
-$("#foot").innerHTML = `${META.offers.toLocaleString()} listings from ${META.stores} Egyptian stores${upd ? `, updated ${esc(upd)}` : ""}. ` +
-  `Prices and stock come from the stores' own sites once a day and may have changed: check the store before buying. ` +
-  `Not affiliated with any store. <a href="https://github.com/riadkandil/pc-hunt-egypt" target="_blank" rel="noopener">Source</a>`;
-render();
+// ------------------------------------------------------------------ loading screen (#boot) and later loads (#loadbar)
+const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0);
+let booted = false;
+window.addEventListener("pchunt:load", ({ detail: d }) => {
+  const pct = d.total ? Math.min(1, d.loaded / d.total) : 0;
+  if (d.kind === "in" && !booted) {
+    const bar = Math.max(.04, d.phase === "download" ? pct * .92 : d.phase === "prepare" ? .96 : 1);
+    $("#boot").style.setProperty("--p", bar);
+    if (d.phase === "download") {
+      $("#bootTitle").textContent = d.stores ? `Hunting prices in ${d.stores} stores` : "Hunting for prices";
+      $("#bootSub").textContent = d.total ? `${mb(d.loaded)} of ${mb(d.total)} MB  ·  ${Math.round(pct * 100)} %` : "Loading the listings";
+    } else if (d.phase === "prepare") {
+      $("#bootSub").textContent = `Sorting ${d.count.toLocaleString("en-US")} offers`;
+    }
+    return;
+  }
+  if (d.kind !== "out") return;
+  const lb = $("#loadbar");
+  lb.hidden = d.phase === "done" || d.phase === "error";
+  lb.style.setProperty("--p", d.phase === "download" ? Math.max(.05, pct * .95) : 1);
+  $("span", lb).textContent = d.phase === "prepare" ? "Adding sold-out listings" :
+    `Loading sold-out listings  ${Math.round(pct * 100)} %`;
+});
+function bootDone() {
+  booted = true;
+  const b = $("#boot");
+  b.style.setProperty("--p", 1);
+  b.classList.add("gone");
+  setTimeout(() => b.remove(), 400);
+}
+function bootFailed(e) {
+  console.error(e);
+  $("#boot").classList.add("error");
+  $("#bootTitle").textContent = "The prices did not load";
+  $("#bootSub").textContent = navigator.onLine === false ? "You seem to be offline." : "Check your connection and try again.";
+  $("#bootRetry").hidden = false;
+  $("#bootRetry").onclick = () => location.reload();
+}
+
+try {
+  META = await api("/api/meta");
+  const upd = (META.built || META.last_run?.finished || META.last_run?.started || "").slice(0, 10);
+  $("#foot").innerHTML = `${META.offers.toLocaleString()} listings from ${META.stores} Egyptian stores${upd ? `, updated ${esc(upd)}` : ""}. ` +
+    `Prices and stock come from the stores' own sites once a day and may have changed: check the store before buying. ` +
+    `Not affiliated with any store. <a href="https://github.com/riadkandil/pc-hunt-egypt" target="_blank" rel="noopener">Source</a>`;
+  await render();
+  bootDone();
+} catch (e) {
+  bootFailed(e);
+}

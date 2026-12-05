@@ -8,6 +8,37 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div id="boot" class="boot" role="status" aria-live="polite">
+  <div class="boot-card">
+    <svg class="pc" viewBox="0 0 200 124" aria-hidden="true">
+      <line class="desk" x1="4" y1="113" x2="196" y2="113"/>
+      <!-- monitor -->
+      <rect class="case" x="8" y="8" width="124" height="82" rx="7"/>
+      <rect class="screen" x="15" y="15" width="110" height="61" rx="3"/>
+      <g class="rows">
+        <rect class="row r1" x="22" y="22" width="20" height="7" rx="2"/><rect class="row r1" x="46" y="22" width="46" height="7" rx="2"/><rect class="price r1" x="98" y="22" width="20" height="7" rx="2"/>
+        <rect class="row r2" x="22" y="34" width="20" height="7" rx="2"/><rect class="row r2" x="46" y="34" width="38" height="7" rx="2"/><rect class="price r2" x="98" y="34" width="20" height="7" rx="2"/>
+        <rect class="row r3" x="22" y="46" width="20" height="7" rx="2"/><rect class="row r3" x="46" y="46" width="42" height="7" rx="2"/><rect class="price r3" x="98" y="46" width="20" height="7" rx="2"/>
+      </g>
+      <rect class="track" x="22" y="62" width="96" height="6" rx="3"/>
+      <rect class="fill" x="22" y="62" width="96" height="6" rx="3"/>
+      <g class="glass"><circle cx="0" cy="0" r="8"/><line x1="5.7" y1="5.7" x2="12" y2="12"/></g>
+      <path class="stand" d="M62 90 L58 104 H82 L78 90 Z"/>
+      <rect class="case" x="46" y="103" width="48" height="6" rx="3"/>
+      <!-- tower -->
+      <rect class="case" x="146" y="20" width="46" height="89" rx="6"/>
+      <line class="slot" x1="154" y1="31" x2="172" y2="31"/>
+      <circle class="led" cx="182" cy="31" r="2.6"/>
+      <g class="fan"><circle class="ring" cx="169" cy="58" r="12"/><g class="blades"><path d="M169 58 L169 48 A6 6 0 0 1 175 54 Z"/><path d="M169 58 L179 58 A6 6 0 0 1 173 64 Z"/><path d="M169 58 L169 68 A6 6 0 0 1 163 62 Z"/><path d="M169 58 L159 58 A6 6 0 0 1 165 52 Z"/></g></g>
+      <g class="fan f2"><circle class="ring" cx="169" cy="88" r="12"/><g class="blades"><path d="M169 88 L169 78 A6 6 0 0 1 175 84 Z"/><path d="M169 88 L179 88 A6 6 0 0 1 173 94 Z"/><path d="M169 88 L169 98 A6 6 0 0 1 163 92 Z"/><path d="M169 88 L159 88 A6 6 0 0 1 165 82 Z"/></g></g>
+    </svg>
+    <b class="boot-title" id="bootTitle">Hunting for prices</b>
+    <span class="boot-sub" id="bootSub">Loading the listings of every store</span>
+    <span class="boot-bar"><i id="bootBar"></i></span>
+    <button type="button" class="boot-retry" id="bootRetry" hidden>Try again</button>
+  </div>
+</div>
+<div id="loadbar" class="loadbar" hidden><i></i><span></span></div>
 <header class="top">
   <a class="logo" href="#/"><span class="mark"></span>PC Hunt <small>Egypt</small></a>
   <form class="searchbar" id="searchForm">

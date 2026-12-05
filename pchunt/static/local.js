@@ -65,16 +65,57 @@ async function loadIn() {
   const parts = await loadParts("in");
   SOLD = parts[0].sold || {};
   parts.forEach(addRows);
+  progress({ kind: "in", phase: "done", count: OFFERS.length });
   // build the text index while the visitor looks at the first page (about a second)
   setTimeout(() => (window.requestIdleCallback || setTimeout)(() => index(), { timeout: 4000 }), 300);
 }
-const ready = () => (IN_PROMISE ??= loadIn());
+const ready = () => (IN_PROMISE ??= loadIn().catch(e => { IN_PROMISE = null; throw e; }));
 function loadOut() {
-  return OUT_PROMISE ??= loadParts("out").then(ps => { ps.forEach(d => { d.out = true; addRows(d); }); OUT_LOADED = true; });
+  return OUT_PROMISE ??= loadParts("out").then(ps => {
+    ps.forEach(d => { d.out = true; addRows(d); });
+    OUT_LOADED = true;
+    progress({ kind: "out", phase: "done" });
+  }).catch(e => { OUT_PROMISE = null; progress({ kind: "out", phase: "error" }); throw e; });
 }
-// offers-<kind>-<n>.json, fetched in parallel, kept in order (doc numbers stay stable)
-const loadParts = kind => Promise.all(Array.from({ length: (META.parts || {})[kind] || 1 },
-                                                 (_, n) => json(`${DATA}offers-${kind}-${n}.json`)));
+
+// Loading progress for the page (app.js shows the loading screen / top bar): window event "pchunt:load" with
+// {kind: "in" | "out", phase: "download" | "prepare" | "done" | "error", loaded, total, stores}.
+const progress = d => window.dispatchEvent(new CustomEvent("pchunt:load", { detail: d }));
+
+// fetch + JSON.parse, counting the (decompressed) bytes as they arrive
+async function fetchCounted(url, onBytes) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  if (!r.body?.getReader) { const t = await r.text(); onBytes(t.length); return JSON.parse(t); }
+  const reader = r.body.getReader(), dec = new TextDecoder(), text = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text.push(dec.decode(value, { stream: true }));
+    onBytes(value.length);
+  }
+  text.push(dec.decode());
+  return JSON.parse(text.join(""));
+}
+
+// offers-<kind>-<n>.json, fetched in parallel, kept in order (doc numbers stay stable);
+// meta.json "sizes" has every file's size, so the bytes give a real percentage
+function loadParts(kind) {
+  const names = Array.from({ length: (META.parts || {})[kind] || 1 }, (_, n) => `offers-${kind}-${n}.json`);
+  const total = names.reduce((s, f) => s + ((META.sizes || {})[f] || 0), 0);
+  let loaded = 0, last = 0;
+  const tick = b => {
+    loaded += b;
+    const now = performance.now();
+    if (now - last > 50) { last = now; progress({ kind, phase: "download", loaded, total, stores: META.stores }); }
+  };
+  progress({ kind, phase: "download", loaded: 0, total, stores: META.stores });
+  return Promise.all(names.map(f => fetchCounted(DATA + f, tick))).then(ps => {
+    progress({ kind, phase: "prepare", loaded: total, total, stores: META.stores,
+               count: ps.reduce((s, d) => s + d.rows.length, 0) });
+    return ps;
+  }, e => { progress({ kind, phase: "error" }); throw e; });
+}
 
 // ------------------------------------------------------------------ text index
 function buildIndex() {
