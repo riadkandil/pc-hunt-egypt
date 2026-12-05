@@ -4,7 +4,8 @@ Scrapes every product of every Egyptian online store on the list once a day (PC 
 appliances are kept too), sorts each product into a category with its specs, keeps a daily price history, and serves a
 search site to find the cheapest offer for anything.
 
-**Live site: https://riadkandil.github.io/pc-hunt-egypt/** (GitHub Pages, updated after each daily scrape)
+**Live site: https://pc-hunt-egypt.pages.dev/** (Cloudflare Pages, updated after each daily scrape; the old
+https://riadkandil.github.io/pc-hunt-egypt/ address redirects there)
 
 ## Run
 
@@ -18,9 +19,10 @@ search site to find the cheapest offer for anything.
 | After editing `classify.py` (no network) | `python -X utf8 -m pchunt.reclassify` |
 | Category audit (vs the stores' own categories) | `python -X utf8 -m pchunt.audit [category]`, `--sample <category>` |
 | Tests | `python -m unittest discover -s tests` |
-| Static site (GitHub Pages copy) into `site/` | `python -X utf8 -m pchunt.export_site` |
-| Export + publish to GitHub Pages | `python -X utf8 -m pchunt.publish` (force-pushes `site/` as the only commit of `gh-pages`) |
-| Daily schedule | `install_schedule.ps1` registers the Windows task **PC Hunt daily scrape** (06:00, runs later if the PC was off). Remove: `Unregister-ScheduledTask -TaskName "PC Hunt daily scrape" -Confirm:$false` |
+| Static site into `site/` | `python -X utf8 -m pchunt.export_site` |
+| Deploy `site/` to Cloudflare Pages | `powershell -NoProfile -ExecutionPolicy Bypass -File deploy_pages.ps1` (wrangler, project `pc-hunt-egypt`; not from Python) |
+| Re-push the GitHub Pages redirect | `python -X utf8 -m pchunt.publish` |
+| Daily schedule | `install_schedule.ps1` registers the Windows task **PC Hunt daily scrape** (06:00, runs later if the PC was off; hidden via `run_hidden.vbs`, no window to close - shutting down still stops a run). Remove: `Unregister-ScheduledTask -TaskName "PC Hunt daily scrape" -Confirm:$false` |
 
 Logs: `data/logs/<date>.log`. Database: `data/pchunt.db` (SQLite). Python stdlib only; the browser scraper uses
 Node (>= 22) and the installed Microsoft Edge (or Chrome) in headless mode.
@@ -62,14 +64,15 @@ CPU model / socket / box-tray, chipset / form factor / DDR, RAM kit / speed / CL
 PSU watts / 80 Plus / modular, monitor size / resolution / Hz / panel, laptop and PC CPU / GPU / RAM / storage, and a
 Condition (New / Used / Open box / Refurbished) for everything.
 
-## Static site (`pchunt/export_site.py`, `pchunt/static/local.js`, `pchunt/publish.py`)
+## Static site (`pchunt/export_site.py`, `pchunt/static/local.js`, `deploy_pages.ps1`)
 
-GitHub Pages only serves files, so the export writes the live offers as JSON (`data/offers-in-<n>.json` in stock, loaded
+Cloudflare Pages only serves files, so the export writes the live offers as JSON (`data/offers-in-<n>.json` in stock, loaded
 first; `data/offers-out-<n>.json` sold out, loaded on demand; 40,000 offers per file, since GitHub refuses files over
 100 MB; price history in `data/hist/`) next to the same front end.
 `local.js` answers the `/api/*` calls in the browser: the same index text and query language as the FTS5 index, a
 bm25-style ranking, filters, facets, spelling fixes and "best price per model". Category intent uses a word list plus a
-fallback (most matches in one PC category -> open it). The daily task (`daily_scrape.cmd`) publishes after scraping.
+fallback (most matches in one PC category -> open it). The daily task (`daily_scrape.cmd`) exports and deploys after scraping. It moved from GitHub Pages on 2026-12-05:
+GitHub served the offer files at 20-40 KB/s from Egypt (minutes of empty page), Cloudflare at ~1 MB/s+ (2-3 s per file).
 
 ## Search (`pchunt/query.py`, `pchunt/server.py`)
 
